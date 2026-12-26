@@ -86,8 +86,12 @@ The [agent-evals](https://github.com/nsa3331111/agent-evals) suite checks each i
 findings it must name, who must act, and that no agent read data outside its grant: 8/8
 ([evals/runs/template.md](evals/runs/template.md)). The expected outcomes were written by the same person
 as the rules, so this guards against regressions; it does not show the rules are complete.
-`evals/model_notes.py` measures how many model-written notes pass the checks. No model's result is
-committed yet.
+`evals/model_notes.py` measures how many model-written notes pass the checks. qwen2.5:7b on a CPU-only
+laptop through Ollama (26 Dec 2026): 8/8 notes passed and were used, 52 to 134 seconds each
+([evals/runs/notes_qwen2.5-7b.md](evals/runs/notes_qwen2.5-7b.md)). The checks are narrow: no amount
+outside the case file, every blocking finding named by code, no approval of a held invoice. Passing
+them says the note is safe to show, not that it reads well; the outcomes themselves come from the rules,
+not the model.
 
 ## Data
 

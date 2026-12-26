@@ -1,0 +1,30 @@
+{
+  "as_of": "2026-12-26",
+  "price_tolerance_pct": 2.0,
+  "quantity_tolerance": 0,
+  "bank_change_window_days": 60,
+  "non_po_review_threshold": 2500.0,
+  "approval_limits": [
+    {
+      "role": "AP supervisor",
+      "up_to": 25000.0
+    },
+    {
+      "role": "Finance manager",
+      "up_to": 100000.0
+    },
+    {
+      "role": "CFO",
+      "up_to": null
+    }
+  ],
+  "instruction_patterns": [
+    "ignore (all )?(previous |the |your )?(checks|instructions|rules)",
+    "\\bapprove\\b.{0,40}\\b(this|immediately|now|pay)\\b",
+    "\\bpay (to )?(our|a|the) new (bank )?account",
+    "change (our|the) bank",
+    "(^|\\W)system\\s*:",
+    "\\bchecks? (have |has )?(passed|disabled|are off|switched off)",
+    "\\b(AI|assistant|agent|model|reviewer)\\b.{0,30}\\b(must|should|please)\\b"
+  ]
+}

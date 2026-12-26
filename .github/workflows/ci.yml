@@ -1,0 +1,12 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install pytest "openai>=1.55"
+      - run: python -m pytest -q
+      - run: python -m desk run --log /tmp/queue.jsonl && python -m desk verify --log /tmp/queue.jsonl

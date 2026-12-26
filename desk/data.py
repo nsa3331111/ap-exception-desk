@@ -1,0 +1,52 @@
+"""Loads the synthetic ERP extract. Column names follow Oracle Fusion Payables / Purchasing exports
+(AP_INVOICES_ALL, PO_LINES_ALL, RCV_TRANSACTIONS, POZ_SUPPLIERS) so the shapes are familiar; the data is made up."""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+from dataclasses import dataclass
+from decimal import Decimal
+from functools import lru_cache
+from pathlib import Path
+
+DATA = Path(os.getenv("DESK_DATA", Path(__file__).resolve().parents[1] / "data"))
+
+
+def _rows(name: str) -> list[dict]:
+    with open(DATA / name, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+@dataclass(frozen=True)
+class Erp:
+    invoices: dict[str, dict]
+    po_lines: list[dict]
+    receipts: list[dict]
+    suppliers: dict[str, dict]
+    bank_changes: list[dict]
+    policy: dict
+
+
+@lru_cache(maxsize=4)
+def load(data_dir: str | None = None) -> Erp:
+    global DATA
+    if data_dir:
+        DATA = Path(data_dir)
+    return Erp(
+        invoices={r["INVOICE_ID"]: r for r in _rows("ap_invoices.csv")},
+        po_lines=_rows("po_lines.csv"),
+        receipts=_rows("receipts.csv"),
+        suppliers={r["VENDOR_ID"]: r for r in _rows("suppliers.csv")},
+        bank_changes=_rows("supplier_bank_changes.csv"),
+        policy=json.loads((DATA / "policy.json").read_text()),
+    )
+
+
+def money(x: str | Decimal | float) -> Decimal:
+    return Decimal(str(x)).quantize(Decimal("0.01"))
+
+
+def aed(x: Decimal) -> str:
+    return f"AED {x:,.2f}"

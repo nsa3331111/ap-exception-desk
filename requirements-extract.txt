@@ -1,0 +1,4 @@
+pypdf>=4.0
+pypdfium2>=4.0
+pillow>=10.0
+# Tesseract itself is a system program: apt install tesseract-ocr, brew install tesseract, or the Windows installer

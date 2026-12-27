@@ -6,7 +6,7 @@ from __future__ import annotations
 import csv
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -27,6 +27,7 @@ class Erp:
     suppliers: dict[str, dict]
     bank_changes: list[dict]
     policy: dict
+    extractions: dict = field(default_factory=dict)  # invoice id -> Extraction, for uploaded invoices only
 
 
 @lru_cache(maxsize=4)

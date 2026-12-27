@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AP exception desk: invoice upload</title>
+<style>
+  :root { --ink:#1d2430; --muted:#667085; --line:#e4e7ec; --bg:#f7f8fa; --hold:#b42318; --hold-bg:#fef3f2; --ok:#067647; --ok-bg:#ecfdf3; --warn:#b54708; --warn-bg:#fffaeb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#101828; color:#fff; padding:18px 24px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:#d0d5dd; font-size:14px; }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  .banner { background:var(--warn-bg); border-color:#fedf89; font-size:14px; }
+  .samples { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; margin-top:10px; }
+  .samples button { text-align:left; padding:10px 12px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; font:inherit; }
+  .samples button:hover { border-color:#98a2b3; }
+  .samples b { display:block; font-size:13px; }
+  .samples span { color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .grid { display:grid; grid-template-columns: 1.1fr 1fr; gap:16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  td.k { color:var(--muted); width:30%; }
+  .low td { background:var(--warn-bg); }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .pill.block { background:var(--hold-bg); color:var(--hold); }
+  .pill.warn { background:var(--warn-bg); color:var(--warn); }
+  .pill.info { background:#f2f4f7; color:var(--muted); }
+  .outcome { font-size:18px; font-weight:700; padding:12px 14px; border-radius:8px; margin-bottom:10px; }
+  .outcome.hold { background:var(--hold-bg); color:var(--hold); }
+  .outcome.ready_for_approval { background:var(--ok-bg); color:var(--ok); }
+  .muted { color:var(--muted); }
+  .check { font-size:14px; margin:3px 0; }
+  .check.no { color:var(--hold); }
+  input[type=text] { font:inherit; padding:5px 8px; border:1px solid #d0d5dd; border-radius:6px; width:100%; }
+  button.primary { background:#1d4ed8; color:#fff; border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button.primary:disabled { opacity:.5; }
+  .err { color:var(--hold); font-weight:600; }
+  ul.findings { list-style:none; padding:0; margin:0; }
+  ul.findings li { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  details { margin-top:8px; font-size:13px; }
+  code { font-size:12.5px; }
+  pre { white-space:pre-wrap; font-size:12px; background:#f9fafb; padding:8px; border-radius:6px; max-height:260px; overflow:auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AP exception desk</h1>
+  <p>Upload a supplier invoice. Code reads it, five specialist agents review it, and a person decides. Nothing is paid or posted.</p>
+</header>
+<main>
+  <div class="card banner">Demo on invented data. Use the samples or an invoice you made up; don't upload a real invoice. Files are read in memory and not saved.</div>
+
+  <div class="card">
+    <div class="row">
+      <strong>Try a sample</strong>
+      <span class="muted">or</span>
+      <label>upload a PDF or photo <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp"></label>
+    </div>
+    <div class="samples" id="samples"></div>
+  </div>
+
+  <div id="status" class="muted"></div>
+  <div id="result"></div>
+</main>
+<script>
+const $ = (sel, el = document) => el.querySelector(sel);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") n.className = v; else n.setAttribute(k, v); }
+  for (const k of kids) n.append(k instanceof Node ? k : document.createTextNode(k ?? ""));
+  return n;   // all document text goes in as text nodes: supplier text is never parsed as HTML
+};
+const money = (v) => v == null ? "" : Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+async function post(url, body, isForm) {
+  $("#status").textContent = "Reading the document…";
+  const res = await fetch(url, isForm ? { method: "POST", body } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { $("#status").replaceChildren(el("span", { class: "err" }, data.detail || `Failed (${res.status})`)); return null; }
+  $("#status").textContent = "";
+  return data;
+}
+
+async function loadSamples() {
+  const list = await (await fetch("/api/samples")).json();
+  for (const s of list) {
+    const b = el("button", {}, el("b", {}, s.file), el("span", {}, s.story));
+    b.onclick = () => { const f = new FormData(); f.append("sample", s.file); post("/api/upload", f, true).then(show); };
+    $("#samples").append(b);
+  }
+}
+
+$("#file").onchange = (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const f = new FormData(); f.append("file", file); post("/api/upload", f, true).then(show);
+};
+
+function show(r) {
+  if (!r) return;
+  const ex = r.extraction, c = r.case;
+  const review = new Set(ex.needs_review);
+  const fieldsTable = el("table", {}, el("tr", {}, el("th", {}, "Field"), el("th", {}, "Read"), el("th", {}, "How")));
+  for (const [k, f] of Object.entries(ex.fields)) {
+    const editable = review.has(k) && r.editable.includes(k);
+    const val = editable ? el("input", { type: "text", "data-field": k, value: f.value ?? "", placeholder: "confirm from the document" }) : (f.value ?? "(not found)");
+    fieldsTable.append(el("tr", { class: f.confidence === "high" ? "" : "low" }, el("td", { class: "k" }, k), el("td", {}, val), el("td", { class: "muted" }, f.method)));
+  }
+  const left = el("div", { class: "card" }, el("h3", {}, "What was read"), el("p", { class: "muted" }, `${ex.filename} · ${ex.document_kind.replace("_", " ")} · invoice ${r.invoice_id}`), fieldsTable);
+  for (const ch of ex.checks) left.append(el("div", { class: "check" + (ch.passed ? "" : " no") }, (ch.passed ? "✓ " : "✗ ") + ch.name.replaceAll("_", " ") + ": " + ch.detail));
+  if (review.size) {
+    const who = el("input", { type: "text", id: "by", placeholder: "Your name" });
+    const btn = el("button", { class: "primary" }, "Confirm fields and review again");
+    btn.onclick = async () => {
+      const fields = {}; for (const i of document.querySelectorAll("[data-field]")) fields[i.dataset.field] = i.value;
+      show(await post("/api/confirm", { invoice_id: r.invoice_id, by: who.value, fields }));
+    };
+    left.append(el("p", {}, "Highlighted fields need a person to check them against the document."), el("div", { class: "row" }, who, btn));
+  }
+
+  const right = el("div", { class: "card" });
+  const whoActs = c.disposition === "hold" ? `Hold: needs ${c.owners.join(", ")}` : `Ready for approval by the ${c.approver_role}`;
+  right.append(el("div", { class: "outcome " + c.disposition }, whoActs), el("p", {}, `AED ${money(c.amount)} net · agents run: ${c.plan.join(" → ")}`));
+  const ul = el("ul", { class: "findings" });
+  for (const f of c.findings) {
+    if (f.code === "EXTRACTED") continue;
+    ul.append(el("li", {}, el("span", { class: "pill " + f.severity }, f.code), " ", el("span", { class: "muted" }, f.agent + ": "), f.message));
+  }
+  right.append(ul, el("details", {}, el("summary", {}, "Reviewer's note"), el("p", {}, r.note.text), el("p", { class: "muted" }, "Written by: " + r.note.source)),
+    el("details", {}, el("summary", {}, `Tool calls (${c.tool_calls.length})`), el("pre", {}, c.tool_calls.join("\n"))));
+  $("#result").replaceChildren(el("div", { class: "grid" }, left, right));
+}
+
+loadSamples();
+</script>
+</body>
+</html>

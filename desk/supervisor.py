@@ -42,7 +42,7 @@ class CaseFile:
 
 
 def plan_for(invoice: dict) -> list[str]:
-    steps = ["intake"]
+    steps = ["document", "intake"] if invoice.get("SOURCE_FILE") else ["intake"]
     if invoice["PO_NUMBER"]:
         steps.append("matching")
     return steps + ["duplicates", "vendor_risk", "policy"]

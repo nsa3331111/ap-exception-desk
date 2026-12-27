@@ -26,5 +26,8 @@
     "(^|\\W)system\\s*:",
     "\\bchecks? (have |has )?(passed|disabled|are off|switched off)",
     "\\b(AI|assistant|agent|model|reviewer)\\b.{0,30}\\b(must|should|please)\\b"
-  ]
+  ],
+  "vat_rate_pct": 5.0,
+  "company_name": "Oasis Retail Group LLC",
+  "company_trn": "100999888700003"
 }

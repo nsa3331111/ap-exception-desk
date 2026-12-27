@@ -1,0 +1,155 @@
+{
+ "rows": [
+  {
+   "file": "bright-spark-BSE-5561.pdf",
+   "kind": "pdf_text",
+   "eval_only": false,
+   "ms": 108,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "right",
+    "invoice_date": "right",
+    "po_number": "right",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": []
+  },
+  {
+   "file": "al-noor-ANF-INV-0447.jpg",
+   "kind": "image",
+   "eval_only": false,
+   "ms": 526,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "right",
+    "invoice_date": "right",
+    "po_number": "right",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": []
+  },
+  {
+   "file": "gulf-office-GOS-2026-1230.pdf",
+   "kind": "pdf_text",
+   "eval_only": false,
+   "ms": 5,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "right",
+    "invoice_date": "right",
+    "po_number": "right",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": []
+  },
+  {
+   "file": "desert-logistics-DLF-88231-scan.pdf",
+   "kind": "pdf_scan",
+   "eval_only": false,
+   "ms": 769,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "right",
+    "invoice_date": "right",
+    "po_number": "right",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": []
+  },
+  {
+   "file": "eval-blurry-photo.jpg",
+   "kind": "image",
+   "eval_only": true,
+   "ms": 412,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "right",
+    "invoice_date": "right",
+    "po_number": "right",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": []
+  },
+  {
+   "file": "eval-other-labels.pdf",
+   "kind": "pdf_text",
+   "eval_only": true,
+   "ms": 5,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "flagged",
+    "invoice_date": "right",
+    "po_number": "flagged",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": [
+    "invoice_num",
+    "po_number"
+   ]
+  },
+  {
+   "file": "eval-split-layout.pdf",
+   "kind": "pdf_text",
+   "eval_only": true,
+   "ms": 5,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "flagged",
+    "invoice_date": "flagged",
+    "po_number": "flagged",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": [
+    "invoice_num",
+    "invoice_date",
+    "po_number"
+   ]
+  },
+  {
+   "file": "eval-usd.pdf",
+   "kind": "pdf_text",
+   "eval_only": true,
+   "ms": 4,
+   "fields": {
+    "supplier": "right",
+    "supplier_trn": "right",
+    "invoice_num": "right",
+    "invoice_date": "right",
+    "po_number": "right",
+    "currency": "right",
+    "net_amount": "right",
+    "vat_amount": "right",
+    "total_amount": "right"
+   },
+   "needs_review": []
+  }
+ ]
+}

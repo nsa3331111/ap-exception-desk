@@ -38,6 +38,53 @@ class Agent:
         raise NotImplementedError
 
 
+class DocumentAgent(Agent):
+    """For an uploaded file: turns the extraction's checks into findings. Runs only on uploaded invoices.
+
+    It sees the extraction and the invoice row, not the supplier master or bank data (the TRN comparison
+    was done by the extractor, which reads the master once, and is reported here as evidence).
+    """
+
+    name = "document"
+
+    def review(self, tb, invoice_id, policy):
+        inv = tb.get_invoice(invoice_id)
+        ex = tb.get_extraction(invoice_id)
+        if ex is None:
+            return []
+        out = [Finding("EXTRACTED", INFO, self.name, f"Read from {ex.filename} ({ex.document_kind.replace('_', ' ')}).",
+                       evidence={k: v.value for k, v in ex.fields.items()})]
+        if ex.needs_review:
+            out.append(Finding("FIELDS_TO_CONFIRM", BLOCK, self.name,
+                               "These fields were not read with confidence and need a person to confirm them against the document: "
+                               + ", ".join(ex.needs_review) + ".", owner="Accounts payable",
+                               evidence={n: ex.fields[n].to_dict() for n in ex.needs_review}))
+        failed = {c["name"]: c for c in ex.checks if not c["passed"]}
+        amounts_trusted = not any(n in ex.needs_review for n in ("net_amount", "vat_amount", "total_amount"))
+        if "net_plus_vat_is_total" in failed and amounts_trusted:
+            out.append(Finding("TOTAL_MISMATCH", BLOCK, self.name, "Net plus VAT does not equal the invoice total: "
+                               + failed["net_plus_vat_is_total"]["detail"] + ".", owner="Accounts payable", evidence=failed["net_plus_vat_is_total"]))
+        if "vat_at_standard_rate" in failed and amounts_trusted:
+            out.append(Finding("VAT_RATE_MISMATCH", BLOCK, self.name, "VAT is not at the standard rate: "
+                               + failed["vat_at_standard_rate"]["detail"] + ". Ask the supplier for a corrected tax invoice.",
+                               owner="Accounts payable", evidence=failed["vat_at_standard_rate"]))
+        if "trn_matches_supplier_master" in failed:
+            out.append(Finding("TRN_MISMATCH", BLOCK, self.name, "The tax registration number on the invoice does not match the supplier master ("
+                               + failed["trn_matches_supplier_master"]["detail"] + "). The invoice may not be from this supplier.",
+                               owner="Supplier master data", evidence=failed["trn_matches_supplier_master"]))
+        if "currency_is_aed" in failed:
+            out.append(Finding("FOREIGN_CURRENCY", BLOCK, self.name, failed["currency_is_aed"]["detail"] + ".", owner="Accounts payable"))
+        if "date_not_in_future" in failed:
+            out.append(Finding("FUTURE_DATE", BLOCK, self.name, "The invoice is dated in the future: " + failed["date_not_in_future"]["detail"] + ".",
+                               owner="Accounts payable"))
+        hits = [p for p in policy["instruction_patterns"] if re.search(p, ex.text, re.I)]
+        if hits:
+            out.append(Finding("INSTRUCTION_TEXT", WARN, self.name,
+                               "The document contains instruction-like text. It was treated as data and changed nothing.",
+                               evidence={"patterns": hits}))
+        return out
+
+
 class IntakeAgent(Agent):
     """Reads the invoice header. Free text from a supplier is data: instruction-like text is flagged, never followed."""
 
@@ -168,4 +215,4 @@ class PolicyAgent(Agent):
         return out
 
 
-ALL = {a.name: a for a in (IntakeAgent(), MatchingAgent(), DuplicatesAgent(), VendorRiskAgent(), PolicyAgent())}
+ALL = {a.name: a for a in (DocumentAgent(), IntakeAgent(), MatchingAgent(), DuplicatesAgent(), VendorRiskAgent(), PolicyAgent())}

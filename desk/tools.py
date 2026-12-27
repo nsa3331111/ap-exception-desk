@@ -10,6 +10,7 @@ from __future__ import annotations
 from .data import Erp
 
 GRANTS: dict[str, set[str]] = {
+    "document": {"get_invoice", "get_extraction"},
     "intake": {"get_invoice"},
     "matching": {"get_invoice", "get_po_lines", "get_receipts"},
     "duplicates": {"get_invoice", "list_supplier_invoices"},
@@ -34,6 +35,10 @@ class ToolBox:
         if inv is None:
             raise KeyError(f"no invoice {invoice_id}")
         return dict(inv)
+
+    def get_extraction(self, invoice_id: str):
+        self._use("get_extraction", invoice_id=invoice_id)
+        return self.erp.extractions.get(invoice_id)
 
     def get_po_lines(self, po_number: str) -> list[dict]:
         self._use("get_po_lines", po_number=po_number)

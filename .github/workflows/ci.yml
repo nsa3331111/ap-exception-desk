@@ -7,6 +7,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - run: pip install pytest "openai>=1.55"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr
+      - run: pip install pytest "openai>=1.55" httpx -r requirements-web.txt
       - run: python -m pytest -q
       - run: python -m desk run --log /tmp/queue.jsonl && python -m desk verify --log /tmp/queue.jsonl
+      - run: python -m desk upload samples/bright-spark-BSE-5561.pdf --log /tmp/queue.jsonl
+      - run: python evals/extraction_eval.py

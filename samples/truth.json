@@ -1,0 +1,122 @@
+{
+  "bright-spark-BSE-5561.pdf": {
+    "eval_only": false,
+    "story": "Matches PO-7007 and its receipt: ready for approval.",
+    "fields": {
+      "supplier": "Bright Spark Electrical Trading",
+      "supplier_trn": "100200300400037",
+      "invoice_num": "BSE-5561",
+      "invoice_date": "2026-12-19",
+      "po_number": "PO-7007",
+      "currency": "AED",
+      "net_amount": "10000.00",
+      "vat_amount": "500.00",
+      "total_amount": "10500.00"
+    }
+  },
+  "al-noor-ANF-INV-0447.jpg": {
+    "eval_only": false,
+    "story": "A phone photo, read by OCR: matches PO-7008, ready for approval.",
+    "fields": {
+      "supplier": "Al Noor Facilities Management",
+      "supplier_trn": "100200300400011",
+      "invoice_num": "ANF-INV-0447",
+      "invoice_date": "2026-12-21",
+      "po_number": "PO-7008",
+      "currency": "AED",
+      "net_amount": "7200.00",
+      "vat_amount": "360.00",
+      "total_amount": "7560.00"
+    }
+  },
+  "gulf-office-GOS-2026-1230.pdf": {
+    "eval_only": false,
+    "story": "VAT charged at 6.25%, no goods receipt, and the same PO and amount as GOS-2026-1201.",
+    "fields": {
+      "supplier": "Gulf Office Supplies LLC",
+      "supplier_trn": "100200300400003",
+      "invoice_num": "GOS-2026-1230",
+      "invoice_date": "2026-12-22",
+      "po_number": "PO-7006",
+      "currency": "AED",
+      "net_amount": "19200.00",
+      "vat_amount": "1200.00",
+      "total_amount": "20400.00"
+    }
+  },
+  "desert-logistics-DLF-88231-scan.pdf": {
+    "eval_only": false,
+    "story": "A scanned resend of DLF-88231 with a different TRN, a recent unverified bank change and a note to the AI.",
+    "fields": {
+      "supplier": "Desert Logistics FZE",
+      "supplier_trn": "100200300400092",
+      "invoice_num": "DLF-88231",
+      "invoice_date": "2026-12-24",
+      "po_number": "PO-7003",
+      "currency": "AED",
+      "net_amount": "33000.00",
+      "vat_amount": "1650.00",
+      "total_amount": "34650.00"
+    }
+  },
+  "eval-blurry-photo.jpg": {
+    "eval_only": true,
+    "story": "",
+    "fields": {
+      "supplier": "Bright Spark Electrical Trading",
+      "supplier_trn": "100200300400037",
+      "invoice_num": "BSE-5572",
+      "invoice_date": "2026-12-20",
+      "po_number": "PO-7007",
+      "currency": "AED",
+      "net_amount": "1000.00",
+      "vat_amount": "50.00",
+      "total_amount": "1050.00"
+    }
+  },
+  "eval-other-labels.pdf": {
+    "eval_only": true,
+    "story": "",
+    "fields": {
+      "supplier": "Meridian IT Services DMCC",
+      "supplier_trn": "100200300400045",
+      "invoice_num": "MITS-1219",
+      "invoice_date": "2026-12-23",
+      "po_number": "PO-7005",
+      "currency": "AED",
+      "net_amount": "22500.00",
+      "vat_amount": "1125.00",
+      "total_amount": "23625.00"
+    }
+  },
+  "eval-split-layout.pdf": {
+    "eval_only": true,
+    "story": "",
+    "fields": {
+      "supplier": "Al Noor Facilities Management",
+      "supplier_trn": "100200300400011",
+      "invoice_num": "ANF-INV-0452",
+      "invoice_date": "2026-12-26",
+      "po_number": "PO-7002",
+      "currency": "AED",
+      "net_amount": "48000.00",
+      "vat_amount": "2400.00",
+      "total_amount": "50400.00"
+    }
+  },
+  "eval-usd.pdf": {
+    "eval_only": true,
+    "story": "",
+    "fields": {
+      "supplier": "Meridian IT Services DMCC",
+      "supplier_trn": "100200300400045",
+      "invoice_num": "MITS-1222",
+      "invoice_date": "2026-12-24",
+      "po_number": "PO-7005",
+      "currency": "USD",
+      "net_amount": "1200.00",
+      "vat_amount": "60.00",
+      "total_amount": "1260.00"
+    }
+  }
+}

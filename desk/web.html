@@ -67,6 +67,18 @@
 
   <div id="status" class="muted"></div>
   <div id="result"></div>
+
+  <div class="card" id="wf">
+    <h3>Approval workflow</h3>
+    <p class="muted">Agents hand the invoice from step to step and stop at two gates for a named person: unsure fields, and every follow-up message. Approved drafts go to an outbox; nothing is sent.</p>
+    <div class="row">
+      <button class="primary" id="wf-current" disabled>Run it on the invoice above</button>
+      <span class="muted">or on an ERP invoice</span>
+      <select id="wf-inv"></select>
+      <button id="wf-erp">Run</button>
+    </div>
+    <div id="wf-run"></div>
+  </div>
 </main>
 <script>
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -91,14 +103,17 @@ async function loadSamples() {
   const list = await (await fetch("/api/samples")).json();
   for (const s of list) {
     const b = el("button", {}, el("b", {}, s.file), el("span", {}, s.story));
-    b.onclick = () => { const f = new FormData(); f.append("sample", s.file); post("/api/upload", f, true).then(show); };
+    b.onclick = () => { const f = new FormData(); f.append("sample", s.file); remember(f); post("/api/upload", f, true).then(show); };
     $("#samples").append(b);
   }
 }
 
+let lastForm = null;
+function remember(f) { lastForm = f; $("#wf-current").disabled = false; return f; }
+
 $("#file").onchange = (e) => {
   const file = e.target.files[0]; if (!file) return;
-  const f = new FormData(); f.append("file", file); post("/api/upload", f, true).then(show);
+  const f = new FormData(); f.append("file", file); remember(f); post("/api/upload", f, true).then(show);
 };
 
 function show(r) {
@@ -136,7 +151,55 @@ function show(r) {
   $("#result").replaceChildren(el("div", { class: "grid" }, left, right));
 }
 
+// ------------------------------------------------------------ workflow
+async function loadInvoices() {
+  for (const i of await (await fetch("/api/invoices")).json()) $("#wf-inv").append(el("option", { value: i.invoice_id }, `${i.invoice_num} · AED ${money(i.amount)}`));
+}
+$("#wf-current").onclick = () => lastForm && post("/api/flow/start", lastForm, true).then(showRun);
+$("#wf-erp").onclick = () => { const f = new FormData(); f.append("invoice_id", $("#wf-inv").value); post("/api/flow/start", f, true).then(showRun); };
+
+function showRun(run) {
+  if (!run) return;
+  const box = el("div", {});
+  box.append(el("p", {}, el("b", {}, `Run ${run.run_id}`), ` · invoice ${run.invoice_id ?? "(being read)"} · `, el("b", {}, run.status.replaceAll("_", " "))));
+  const ol = el("ol", {});
+  for (const e of run.events) ol.append(el("li", {}, el("b", {}, e.agent), ` ${e.kind}${e.to ? " → " + e.to : ""}: `, e.summary));
+  box.append(ol);
+  if (run.status === "waiting_for_field_confirmation") {
+    const inputs = run.waiting_for.fields.map((f) => [f, el("input", { type: "text", placeholder: f })]);
+    const who = el("input", { type: "text", placeholder: "Your name" });
+    const btn = el("button", { class: "primary" }, "Confirm and continue");
+    btn.onclick = async () => showRun(await post(`/api/flow/${run.run_id}/confirm`, { by: who.value, fields: Object.fromEntries(inputs.map(([f, i]) => [f, i.value])) }));
+    box.append(el("h4", {}, "Gate 1: confirm these fields against the document"), ...inputs.map(([f, i]) => el("p", {}, el("span", { class: "muted" }, f + " "), i)), who, " ", btn);
+  }
+  if (run.status === "waiting_for_approval") {
+    box.append(el("h4", {}, "Gate 2: approve, edit or reject each draft"));
+    const rows = run.drafts.map((d) => {
+      const body = el("textarea", { rows: "8", style: "width:100%;font:inherit" }); body.value = d.body;
+      const sel = el("select", {}, el("option", { value: "approve" }, "Approve"), el("option", { value: "reject" }, "Reject"));
+      const why = el("input", { type: "text", placeholder: "reason, if rejecting" });
+      box.append(el("div", { class: "card" }, el("p", {}, el("b", {}, `Draft ${d.n} to ${d.to_role}`), el("span", { class: "muted" }, ` · ${d.source}`)), el("p", {}, d.subject), body, el("div", { class: "row" }, sel, why)));
+      return { d, body, sel, why };
+    });
+    const who = el("input", { type: "text", placeholder: "Your name" });
+    const btn = el("button", { class: "primary" }, "Submit decisions");
+    btn.onclick = async () => {
+      const decisions = {}, reasons = {}, edits = {};
+      for (const r of rows) { decisions[r.d.n] = r.sel.value; if (r.why.value) reasons[r.d.n] = r.why.value; if (r.body.value !== r.d.body) edits[r.d.n] = r.body.value; }
+      showRun(await post(`/api/flow/${run.run_id}/decide`, { by: who.value, decisions, reasons, edits }));
+    };
+    box.append(el("div", { class: "row" }, who, btn));
+  }
+  if (run.status === "done") {
+    box.append(el("p", {}, `Outbox: draft(s) ${run.outbox.written.join(", ") || "none"} written. ` +
+      (run.outbox.skipped.length ? `Not written: ${run.outbox.skipped.map((s) => s.n + " (" + s.why + ")").join(", ")}. ` : "") + "Nothing was sent."));
+  }
+  $("#wf-run").replaceChildren(box);
+  $("#wf").scrollIntoView({ behavior: "smooth" });
+}
+
 loadSamples();
+loadInvoices();
 </script>
 </body>
 </html>

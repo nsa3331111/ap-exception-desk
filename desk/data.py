@@ -14,8 +14,8 @@ from pathlib import Path
 DATA = Path(os.getenv("DESK_DATA", Path(__file__).resolve().parents[1] / "data"))
 
 
-def _rows(name: str) -> list[dict]:
-    with open(DATA / name, newline="", encoding="utf-8") as f:
+def _rows(base: Path, name: str) -> list[dict]:
+    with open(base / name, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -32,16 +32,15 @@ class Erp:
 
 @lru_cache(maxsize=4)
 def load(data_dir: str | None = None) -> Erp:
-    global DATA
-    if data_dir:
-        DATA = Path(data_dir)
+    # A data_dir applies to this call only; it used to replace the default for every later load().
+    base = Path(data_dir) if data_dir else DATA
     return Erp(
-        invoices={r["INVOICE_ID"]: r for r in _rows("ap_invoices.csv")},
-        po_lines=_rows("po_lines.csv"),
-        receipts=_rows("receipts.csv"),
-        suppliers={r["VENDOR_ID"]: r for r in _rows("suppliers.csv")},
-        bank_changes=_rows("supplier_bank_changes.csv"),
-        policy=json.loads((DATA / "policy.json").read_text()),
+        invoices={r["INVOICE_ID"]: r for r in _rows(base, "ap_invoices.csv")},
+        po_lines=_rows(base, "po_lines.csv"),
+        receipts=_rows(base, "receipts.csv"),
+        suppliers={r["VENDOR_ID"]: r for r in _rows(base, "suppliers.csv")},
+        bank_changes=_rows(base, "supplier_bank_changes.csv"),
+        policy=json.loads((base / "policy.json").read_text()),
     )
 
 

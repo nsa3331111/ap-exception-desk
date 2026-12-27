@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -21,12 +22,15 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
-from . import __version__
+from . import __version__, flow
+from .data import load
 from .documents import MAX_BYTES, DocumentError, ocr_available
 from .narrator import note
 from .upload import EDITABLE, review_upload
 
 ROOT = Path(__file__).resolve().parents[1]
+# Workflow runs (and their uploaded files) live here; by default a temporary folder that goes with the process.
+RUNS = Path(os.getenv("DESK_RUNS") or tempfile.mkdtemp(prefix="desk-runs-"))
 SAMPLES = ROOT / "samples"
 app = FastAPI(title="ap-exception-desk", version=__version__)
 
@@ -118,6 +122,91 @@ def confirm(req: Confirm, request: Request) -> dict:
     if kept is None:
         raise HTTPException(404, "that upload is no longer held here; upload the file again")
     return _result(kept[0], kept[1], corrections=req.fields, by=req.by)
+
+
+# ----------------------------------------------------------------- workflow
+
+
+def _run_view(run: flow.Run) -> dict:
+    s = dict(run.state)
+    s.pop("upload", None)  # where the file sits on disk is not the page's business
+    return s
+
+
+def _flow_call(fn, *a, **k) -> dict:
+    try:
+        return _run_view(fn(*a, root=RUNS, outbox=RUNS / "outbox.jsonl", **k))
+    except KeyError as e:
+        raise HTTPException(404, str(e).strip("'")) from e
+    except DocumentError as e:
+        raise HTTPException(422, str(e)) from e
+    except (PermissionError, ValueError) as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.get("/api/invoices")
+def invoices() -> list[dict]:
+    return [{"invoice_id": i, "invoice_num": r["INVOICE_NUM"], "amount": r["INVOICE_AMOUNT"]} for i, r in load().invoices.items()]
+
+
+@app.post("/api/flow/start")
+async def flow_start(request: Request, file: UploadFile | None = File(default=None), sample: str | None = Form(default=None),
+                     invoice_id: str | None = Form(default=None)) -> dict:
+    _limit(request)
+    if invoice_id:
+        return _flow_call(flow.start, invoice_id=invoice_id)
+    if sample:
+        if sample not in {x["file"] for x in _samples()}:
+            raise HTTPException(404, "no such sample")
+        return _flow_call(flow.start, upload=((SAMPLES / sample).read_bytes(), sample))
+    if file is None:
+        raise HTTPException(400, "send a file, a sample name or an invoice id")
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(422, "file larger than 10 MB")
+    return _flow_call(flow.start, upload=(data, Path(file.filename or "upload").name))
+
+
+@app.get("/api/flow/{run_id}")
+def flow_get(run_id: str) -> dict:
+    try:
+        return _run_view(flow.load_run(run_id, RUNS))
+    except KeyError as e:
+        raise HTTPException(404, "no such run") from e
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+
+
+class FlowConfirm(BaseModel):
+    by: str = Field(min_length=2, max_length=80)
+    fields: dict[str, str]
+
+
+@app.post("/api/flow/{run_id}/confirm")
+def flow_confirm(run_id: str, req: FlowConfirm, request: Request) -> dict:
+    _limit(request)
+    return _flow_call(flow.confirm_fields, run_id, req.by, req.fields)
+
+
+class FlowDecide(BaseModel):
+    by: str = Field(min_length=2, max_length=80)
+    decisions: dict[int, str]
+    reasons: dict[int, str] = {}
+    edits: dict[int, str] = {}
+
+
+@app.post("/api/flow/{run_id}/decide")
+def flow_decide(run_id: str, req: FlowDecide, request: Request) -> dict:
+    _limit(request)
+    return _flow_call(flow.decide_drafts, run_id, req.by, req.decisions, reasons=req.reasons, edits=req.edits)
+
+
+@app.get("/api/outbox")
+def outbox() -> list[dict]:
+    p = RUNS / "outbox.jsonl"
+    if not p.exists():
+        return []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()[-50:]]
 
 
 @app.get("/", response_class=HTMLResponse)

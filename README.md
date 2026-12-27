@@ -1,5 +1,7 @@
 # ap-exception-desk
 
+**Live demo: [ap-exception-desk-demo.onrender.com](https://ap-exception-desk-demo.onrender.com)** (invented data; the free host sleeps when idle, so the first load can take about a minute, and OCR on a photo or scan takes 20 to 25 seconds). Also live: [finance-agent-rag](https://finance-agent-rag-demo.onrender.com).
+
 A multi-agent desk for supplier invoice exceptions, on synthetic data shaped like an Oracle Fusion
 Payables extract. Specialist agents review each invoice, a supervisor merges what they find, and
 every outcome is a **proposal** in a review queue that waits for a named person. Nothing is paid, posted
@@ -143,7 +145,7 @@ The web page runs the same workflow, with both gates as forms.
 ## Live demo
 
 `Dockerfile` packages the web page with Tesseract; [`render.yaml`](render.yaml) puts it on Render's free
-plan (New > Blueprint > this repository). Nothing is deployed yet. In a container held to Render's free
+plan; it runs at [ap-exception-desk-demo.onrender.com](https://ap-exception-desk-demo.onrender.com). In a container held to Render's free
 size (0.1 CPU, 512 MB), a text PDF took about 1 second, the sample photo 20 seconds and the scanned PDF
 25 seconds, almost all of it OCR; memory stayed under 100 MB. CI builds the image and runs the samples
 and the workflow against it. Workflow runs live in the container and are lost when it restarts or

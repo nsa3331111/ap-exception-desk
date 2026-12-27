@@ -1,0 +1,19 @@
+# Render Blueprint for a public demo of the desk's web page, on Render's free plan.
+# In the Render dashboard: New > Blueprint > connect this repository > Deploy Blueprint.
+# The free plan sleeps after 15 minutes without traffic, and has 0.1 CPU. Measured in a container held to
+# 0.1 CPU and 512 MB: a text PDF took about 1 s, the sample photo 20 s and the scanned PDF 25 s (OCR).
+services:
+  - type: web
+    name: ap-exception-desk-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DESK_UPLOADS_PER_MIN
+        value: "10"
+      - key: TRUST_X_FORWARDED_FOR
+        value: "1"

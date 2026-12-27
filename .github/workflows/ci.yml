@@ -14,3 +14,20 @@ jobs:
       - run: python -m desk upload samples/bright-spark-BSE-5561.pdf --log /tmp/queue.jsonl
       - run: python evals/extraction_eval.py
       - run: python -m desk flow start 50004 && python -m desk flow list
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t ap-exception-desk .
+      - name: Smoke test the container the demo runs
+        run: |
+          docker run -d --name demo -p 8080:10000 -e PORT=10000 ap-exception-desk
+          for i in $(seq 1 30); do curl -sf localhost:8080/api/health && break; sleep 1; done
+          curl -sf localhost:8080/api/health | grep -q '"ocr":true'
+          curl -sf localhost:8080/ | grep -q "AP exception desk"
+          curl -sf -F sample=gulf-office-GOS-2026-1230.pdf localhost:8080/api/upload | grep -q VAT_RATE_MISMATCH
+          curl -sf -F sample=al-noor-ANF-INV-0447.jpg localhost:8080/api/upload | grep -q '"document_kind":"image"'
+          curl -sf -F invoice_id=50004 localhost:8080/api/flow/start | grep -q waiting_for_approval
+      - if: always()
+        run: docker logs demo || true
+

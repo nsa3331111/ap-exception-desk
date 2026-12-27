@@ -140,6 +140,15 @@ python -m desk flow list
 
 The web page runs the same workflow, with both gates as forms.
 
+## Live demo
+
+`Dockerfile` packages the web page with Tesseract; [`render.yaml`](render.yaml) puts it on Render's free
+plan (New > Blueprint > this repository). Nothing is deployed yet. In a container held to Render's free
+size (0.1 CPU, 512 MB), a text PDF took about 1 second, the sample photo 20 seconds and the scanned PDF
+25 seconds, almost all of it OCR; memory stayed under 100 MB. CI builds the image and runs the samples
+and the workflow against it. Workflow runs live in the container and are lost when it restarts or
+sleeps, which is fine for a demo.
+
 ## Run it
 
 Python 3.10 or later; no packages needed for the desk itself, `openai` for model notes, and `pytest` for

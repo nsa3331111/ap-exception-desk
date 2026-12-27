@@ -3,6 +3,11 @@ python -m desk show <invoice_id>                    one case file in full
 python -m desk decide <invoice_id> <reviewer> <approve|reject|keep_on_hold> [reason] --log queue.jsonl
 python -m desk verify --log queue.jsonl
 python -m desk upload <file.pdf|.jpg|.png> [--set field=value ...] [--by "Name"] [--log queue.jsonl] [--json]
+python -m desk flow start <invoice_id | file>         run the workflow to its first gate
+python -m desk flow show <run_id>                     the run's steps, drafts and what it waits for
+python -m desk flow confirm <run_id> --by "Name" --set field=value ...
+python -m desk flow approve <run_id> --by "Name" [--reject N:reason ...]   approve the drafts (all but the rejected)
+python -m desk flow list
 """
 
 from __future__ import annotations
@@ -18,13 +23,17 @@ from .supervisor import review, review_all
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="desk")
-    p.add_argument("cmd", choices=["run", "show", "decide", "verify", "upload"])
+    p.add_argument("cmd", choices=["run", "show", "decide", "verify", "upload", "flow"])
     p.add_argument("args", nargs="*")
     p.add_argument("--json", action="store_true")
     p.add_argument("--log", default="queue.jsonl")
     p.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE", help="correct or confirm an extracted field")
     p.add_argument("--by", default="", help="who is confirming the corrections")
+    p.add_argument("--reject", action="append", default=[], metavar="N:REASON", help="reject draft N at the approval gate")
     a = p.parse_args(argv)
+
+    if a.cmd == "flow":
+        return _flow(a)
 
     if a.cmd == "upload":
         from pathlib import Path
@@ -84,6 +93,55 @@ def main(argv=None) -> int:
     ok, msg = ReviewQueue(a.log).verify()
     print(("OK: " if ok else "BROKEN: ") + msg)
     return 0 if ok else 1
+
+
+def _print_run(run) -> None:
+    s = run.state
+    print(f"run {s['run_id']}  invoice {s['invoice_id']}  status: {s['status']}\n")
+    for e in s["events"]:
+        to = f" -> {e['to']}" if e.get("to") else ""
+        print(f"  {e['seq']:>2}. {e['agent']:<10} {e['kind']:<9}{to:<14} {e['summary']}")
+    if s["status"] == "waiting_for_field_confirmation":
+        print("\nWaiting for a person to confirm: " + ", ".join(s["waiting_for"]["fields"]))
+        print(f"  python -m desk flow confirm {s['run_id']} --by \"Your Name\" " + " ".join(f"--set {f}=..." for f in s["waiting_for"]["fields"]))
+    if s["status"] == "waiting_for_approval":
+        for d in s["drafts"]:
+            print(f"\n--- draft {d['n']} to {d['to_role']} ({d['source']})\nSubject: {d['subject']}\n{d['body']}")
+        print(f"\nApprove with: python -m desk flow approve {s['run_id']} --by \"Your Name\" [--reject N:reason]")
+    if s["status"] == "done":
+        print(f"\nOutbox: drafts {s['outbox']['written']} written; skipped {s['outbox']['skipped']}. Nothing was sent.")
+
+
+def _flow(a) -> int:
+    from pathlib import Path
+
+    from . import flow
+
+    try:
+        sub, *rest = a.args
+        if sub == "list":
+            for r in flow.list_runs():
+                print(f"{r['run_id']}  {r['invoice_id'] or '(upload)':<10}  {r['status']:<32} {r['updated']}")
+            return 0
+        if sub == "start":
+            target = rest[0]
+            run = flow.start(upload=(Path(target).read_bytes(), Path(target).name)) if Path(target).exists() else flow.start(target)
+        elif sub == "show":
+            run = flow.load_run(rest[0])
+        elif sub == "confirm":
+            run = flow.confirm_fields(rest[0], a.by, dict(kv.split("=", 1) for kv in a.set))
+        elif sub == "approve":
+            run = flow.load_run(rest[0])
+            rejected = dict(r.split(":", 1) for r in a.reject)
+            decisions = {d["n"]: ("reject" if str(d["n"]) in rejected else "approve") for d in run.state["drafts"]}
+            run = flow.decide_drafts(rest[0], a.by, decisions, reasons={int(k): v for k, v in rejected.items()})
+        else:
+            raise ValueError(f"unknown flow command {sub}")
+    except (KeyError, ValueError, PermissionError, IndexError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    _print_run(run)
+    return 0
 
 
 if __name__ == "__main__":

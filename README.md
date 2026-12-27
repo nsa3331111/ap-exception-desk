@@ -94,6 +94,52 @@ next line. Both are held for a person, not guessed. The samples are made by
 shaded, blurred and JPEG-compressed, not real phone photos: real photos, handwriting, multi-page
 invoices and line items are untested.
 
+## The approval workflow
+
+The review above is one step. The workflow runs the whole path as a chain of agents that hand the
+invoice on, stops at two gates for a named person, and saves itself after every step, so it can wait at
+a gate for hours and resume in another process:
+
+```
+intake ─► reader ─► [gate 1: confirm unsure fields] ─► supervisor + specialists ─► resolver
+       ─► [gate 2: approve, edit or reject each draft] ─► dispatcher ─► outbox
+```
+
+| Agent | Sees | Does | Can't |
+|---|---|---|---|
+| reader | the uploaded file, the supplier master | reads fields and checks them | see bank data, decide anything |
+| supervisor + specialists | their own tool grants (see above) | find exceptions, propose hold or ready | write anything |
+| resolver | the case file only | drafts one follow-up per person who must act (Receiving, Treasury, Procurement...), or an approval request | send, or see the ERP |
+| dispatcher | approved drafts | writes them to the outbox | write a draft nobody approved, or one changed after approval |
+
+The gates:
+
+- **Gate 1** (uploads only): fields the reader was unsure of. The run stops until a named person confirms
+  every one of them; then the reader runs again on the confirmed values.
+- **Gate 2**: every draft needs a decision from a named person. A rejection needs a reason; a person may
+  edit a draft first, and the edit is logged. Agent or system names are refused at both gates.
+
+Every step is an event in the run's hash-chained log, with who handed what to whom. An approval is bound
+to the SHA-256 of the draft's text, and the dispatcher only writes a draft whose text matches what the log
+says the resolver (or the person) wrote; a draft edited in the saved file is skipped, and an edited event
+log refuses to load. The outbox is a JSONL file, the hand-off point for a mail or ticketing connector:
+nothing is sent, paid or posted. With `DESK_LLM_BASE_URL` set, a local model rewrites each draft, and its
+version is used only if it adds no amount outside the case file, names every finding it answers, carries
+no link and doesn't call a held invoice approved.
+
+This is the pattern of LangGraph's `interrupt` and checkpointer, written out in about 300 lines of plain
+Python so every rule can be read and tested.
+
+```bash
+python -m desk flow start 50003                                   # DLF-88231: stops at gate 2 with a draft to Treasury
+python -m desk flow approve <run_id> --by "Fatima Ali"
+python -m desk flow start samples/eval-split-layout.pdf          # stops at gate 1: three fields to confirm
+python -m desk flow confirm <run_id> --by "Fatima Ali" --set invoice_num=ANF-INV-0452 --set invoice_date=2026-12-26 --set po_number=PO-7002
+python -m desk flow list
+```
+
+The web page runs the same workflow, with both gates as forms.
+
 ## Run it
 
 Python 3.10 or later; no packages needed for the desk itself, `openai` for model notes, and `pytest` for
@@ -135,7 +181,7 @@ The endpoint must be localhost or a private address unless `ALLOW_REMOTE_LLM=1`.
 ## Tests and evals
 
 ```bash
-pip install pytest openai httpx -r requirements-web.txt && python -m pytest -q      # 44 tests
+pip install pytest openai httpx -r requirements-web.txt && python -m pytest -q      # 60 tests
 agent-evals run --suite evals/suite.jsonl --target python:desk.eval_target:review_invoice
 ```
 
@@ -163,7 +209,10 @@ are in `data/policy.json`.
   reported as whichever check fires first.
 - One currency, no partial payments, no credit notes. VAT is read and checked only on uploaded files.
 - The upload reader works on header fields, on synthetic samples; see the accuracy section for what it misses.
-- The web page keeps uploads in process memory; a real desk would store files in the document system.
+- The web page keeps uploads in process memory and workflow runs in a temporary folder; a real desk would
+  store files in the document system and runs in a database.
+- The workflow's agents are fixed steps with rules; only the note and the drafts can be model-written. That
+  is deliberate, but it is not an agent that plans its own steps.
 - The queue is a local file. A real desk would hand approved items to the ERP's own approval workflow and
   keep the log in write-once storage.
 
